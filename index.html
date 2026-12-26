@@ -10,9 +10,9 @@ const note=document.createElement('div'),statusText=document.createElement('div'
 note.id='note';statusText.id='status';q('main').append(note);v.after(statusText);
 let key,tiles,index,auto,url,seq=0;
 async function read(name){
- const res=await fetch(name+'.bin');if(!res.ok)throw Error();
+ const res=await fetch(name+'.dat');if(!res.ok)throw Error();
  const a=new Uint8Array(await res.arrayBuffer());
- return crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},key,a.slice(12));
+ if(a.length<28)throw Error('size'+a.length+res.url+res.status);return crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},key,a.slice(12));
 }
 function clearVideo(){v.pause();v.removeAttribute('src');v.load();if(url)URL.revokeObjectURL(url);url=null;save.hidden=true;}
 async function show(i,run=false){
@@ -37,9 +37,13 @@ d.onclick=e=>{if(e.target===d)d.close()};
  try{
  const k=location.hash.slice(1).replace(/-/g,'+').replace(/_/g,'/');
  if(!k)throw Error();
- key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(k),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
+ const bytes=Uint8Array.from(atob(k),c=>c.charCodeAt(0));key=await crypto.subtle.importKey('raw',bytes.buffer,'AES-GCM',false,['decrypt']);
  q('section').innerHTML=new TextDecoder().decode(await read('gallery'));
  tiles=[...document.querySelectorAll('.tile')];tiles.forEach((b,i)=>b.onclick=()=>show(i));all.disabled=false;all.onclick=()=>show(0,true);note.remove()
- }catch{note.textContent='Open the complete review link, including the part after #, in Safari or Chrome.'}
+ }catch(e){note.textContent='Open the complete review link, including the part after #, in Safari or Chrome.'}
 })();
 </script></html>
+
+
+
+
