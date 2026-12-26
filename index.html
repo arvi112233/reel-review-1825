@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Video review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#142e40;font:16px 'Segoe UI',sans-serif}main{max-width:1050px;margin:auto;padding:25px 4%}header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}header{margin-bottom:22px}h1{font-size:clamp(23px,3vw,32px);letter-spacing:-1px;margin:3px 0}label{font-size:12px;letter-spacing:2px;color:#276f8c;font-weight:bold}button,a{font:inherit;cursor:pointer;color:inherit;border:none;background:none;padding:0;text-decoration:none}.action{background:#123f57;color:white;padding:11px 16px;border-radius:30px;font-weight:600;font-size:14px}section{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 15px}.tile{text-align:left}.shot{position:relative;overflow:hidden;background:#163747;border-radius:15px;aspect-ratio:4/5}img{height:100%;width:100%;object-fit:cover;object-position:50% 42%;transition:transform .2s}.tile:hover img{transform:scale(1.025)}b,small,.play{position:absolute;color:white;background:#0b1e2bc9;border-radius:9px;padding:4px 8px}b{left:10px;top:10px;font-size:15px}small{bottom:10px;right:10px}.play{bottom:10px;left:10px;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;background:#ffffffed}.play:before{content:'';border-left:10px solid #163747;border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}strong{display:block;padding:8px 2px;font-size:15px}dialog{padding:13px;background:#10232f;color:white;border:0;border-radius:18px;width:min(94vw,455px)}dialog::backdrop{background:#03131bea}video{background:black;width:100%;height:min(70dvh,145vw);display:block;margin:10px auto;border-radius:10px}nav,footer{font-size:14px;padding:0 6px}nav button{font-size:25px}footer button,footer a{padding:9px;color:#c8eefb}button:focus-visible,a:focus-visible{outline:3px solid #40aec9;outline-offset:2px}@media(max-width:700px){section{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}strong{font-size:13px}.action{padding:10px 13px}main{padding-top:18px}}
+</style><main><header><div><label>REVIEW &nbsp; / &nbsp; 08 VIDEOS</label><h1>Ready to Post</h1></div><button class="action" id="all" disabled>▶ &nbsp;Play all</button></header><section></section></main>
+<dialog><nav><span id="name"></span><button aria-label="Close" id="exit">×</button></nav><video controls playsinline></video><footer><button id="previous">← Prev</button><a download>Save HD MP4</a><button id="next">Next →</button></footer></dialog>
+<style>body{margin:auto}main{max-width:1120px}dialog{max-height:96dvh}video{height:min(67dvh,145vw)}#status{text-align:center;color:#c2e6ff;font-size:14px}#status:empty{display:none}#note{margin:1em 0}footer a[hidden]{display:none}</style>
+<script>
+const q=s=>document.querySelector(s),d=q('dialog'),v=q('video'),all=q('#all'),save=q('footer a');
+const note=document.createElement('div'),statusText=document.createElement('div');
+note.id='note';statusText.id='status';q('main').append(note);v.after(statusText);
+let key,tiles,index,auto,url,seq=0;
+async function read(name){
+ const res=await fetch(name+'.bin');if(!res.ok)throw Error();
+ const a=new Uint8Array(await res.arrayBuffer());
+ return crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},key,a.slice(12));
+}
+function clearVideo(){v.pause();v.removeAttribute('src');v.load();if(url)URL.revokeObjectURL(url);url=null;save.hidden=true;}
+async function show(i,run=false){
+ const token=++seq;index=(i+8)%8;auto=run;const tile=tiles[index],id=tile.dataset.id;
+ q('#name').textContent='#'+id+' · '+tile.querySelector('strong').textContent;
+ clearVideo();v.poster=tile.querySelector('img').src;if(!d.open)d.showModal();
+ statusText.textContent='Loading HD video…';
+ try{
+ const data=await read(id);if(seq!==token)return;
+ url=URL.createObjectURL(new Blob([data],{type:'video/mp4'}));save.href=url;save.download=id+'.mp4';save.hidden=false;
+ v.src=url;statusText.textContent='';v.play().catch(()=>{if(seq===token)statusText.textContent='Tap play to start'});
+ }catch{if(seq===token)statusText.textContent='Video unavailable. Tap here to retry.'}
+}
+statusText.onclick=()=>{if(!url)show(index,auto);else v.play()};
+v.onplaying=()=>statusText.textContent='';
+v.onended=()=>{if(auto&&index<7)show(index+1,true)};
+q('#previous').onclick=()=>show(index-1,auto);q('#next').onclick=()=>show(index+1,auto);
+q('#exit').onclick=()=>d.close();d.onclose=()=>{seq++;clearVideo()};
+d.onclick=e=>{if(e.target===d)d.close()};
+(async()=>{
+ note.textContent='Opening gallery…';
+ try{
+ const k=location.hash.slice(1).replace(/-/g,'+').replace(/_/g,'/');
+ if(!k)throw Error();
+ key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(k),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
+ q('section').innerHTML=new TextDecoder().decode(await read('gallery'));
+ tiles=[...document.querySelectorAll('.tile')];tiles.forEach((b,i)=>b.onclick=()=>show(i));all.disabled=false;all.onclick=()=>show(0,true);note.remove()
+ }catch{note.textContent='Open the complete review link, including the part after #, in Safari or Chrome.'}
+})();
+</script></html>
